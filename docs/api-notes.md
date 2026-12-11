@@ -16,7 +16,7 @@ The official endpoints observed in the Android package (`AFNUtils.js`) and ASP.N
 https://broadair.remotcon.mobi:8101
 ```
 
-  Login, device list (`Equipment/GetEquipmentsList`), and realtime status (`Equipment/GetFreshAirStatus`) all succeed on port `8101`. Keep SSL verification disabled by default (`DEFAULT_VERIFY_SSL = False`) for compatibility.
+  Login, device list (`Equipment/GetEquipmentsList`), and realtime status (`Equipment/GetFreshAirStatus` and `SetFreshAir` `sjx=1`) all succeed on port `8101`. The DigiCert DV TLS certificate matches `broadair.remotcon.mobi`, so SSL verification is enabled by default (`DEFAULT_VERIFY_SSL = True`) while remaining configurable in options for older endpoints.
 
 - Legacy Android app endpoint:
 
@@ -149,9 +149,15 @@ Observed status cleanup in the Home Assistant integration:
   humidity readings rather than real 0% humidity.
 - `OUT_PM2.5=140000` appears to be scaled by 1000, so it is exposed as
   `140.0 ug/m3`.
-- The device list can report `online=0` even while status polling succeeds. The
-  Home Assistant online binary sensor therefore represents coordinator polling
-  success, not the stale list flag.
+- The device list can report `online=0` and `GetFreshAirStatus` can return a
+  days-old cached snapshot even while the unit is online. The Home Assistant
+  coordinator therefore treats `SetFreshAir` (`sjx=1`) as the live hardware
+  probe and merges its telemetry with outdoor fields (`OUT_PM2.5`,
+  `OUTAREANAME`, `OUTPM03L`) from `GetFreshAirStatus`, marking the `online`
+  binary sensor `off` when the realtime hardware probe fails.
+- Error codes `600`, `700`, and `800` indicate auth/session expiry (with `500`
+  treated as auth only when the message references `token`); non-token `500`
+  device/API errors raise `BroadAirApiError` without clearing the session token.
 - Secondary indoor temperature, supply air temperature, humidity sensors,
   indoor PM2.5, set frequency, and realtime heat recovery are disabled by
   default for this model because they are placeholders, duplicate controls, or
@@ -212,7 +218,7 @@ Phase 2 now wraps the low-risk control surface in explicit Home Assistant servic
 ### Transport failures and retry policy
 
 API requests have a 10-second connection budget within a 30-second total
-timeout. Transient connection-establishment failures can retry once after two
+timeout (15 seconds for realtime `SetFreshAir` `sjx=1` hardware probes). Transient connection-establishment failures can retry once after two
 seconds. Device-list and status reads also retry once on timeouts, server
 disconnects, or HTTP 502/503/504. The control endpoint is eligible for transport
 retry only when the connection could not be established. A timeout while

@@ -81,12 +81,12 @@
 | Username or phone number | 远大 BROAD AIR 账号手机号或用户名 |
 | Password | BROAD AIR 账号密码 |
 | API base URL | 保持默认 `https://broadair.remotcon.mobi:8101` |
-| Verify SSL certificate | 默认 API host 建议关闭 |
+| Verify SSL certificate | 默认开启（`8101` 接口证书匹配 `broadair.remotcon.mobi`） |
 | Scan interval | 默认 `60` 秒 |
 | Minimum frequency override | 保持 `0`，表示自动检测 |
 | Maximum frequency override | 保持 `0`，表示自动检测 |
 
-集成默认使用官方可用接口 `https://broadair.remotcon.mobi:8101`（该接口可正常登录并读取/控制实时状态；为兼容官方服务端 TLS 证书配置，默认关闭 SSL 证书校验）。早期 Android APK 6.7 使用的 `https://broadcleanair.net:8103` 已于 2026 年 12 月起返回 404。
+集成默认使用官方可用接口 `https://broadair.remotcon.mobi:8101`（证书与域名匹配，默认开启 SSL 证书校验；如手动切换回旧端点可关闭）。常规轮询会同时通过实时查询接口（`SetFreshAir sjx=1`）读取设备实时遥测并合并室外空气指标，若设备本体离线则会将“在线状态”置为 `off`。早期 Android APK 6.7 使用的 `https://broadcleanair.net:8103` 已于 2026 年 12 月起返回 404。
 
 远大登录接口对时间戳比较敏感。集成会尽量使用 BROAD AIR 服务器时间生成登录签名，避免 Home Assistant 主机时间轻微漂移导致误报认证失败。
 
@@ -177,7 +177,7 @@ custom_components/broadair/brand/
 
 ### SSL 报错
 
-使用默认 API host 时，请保持 **Verify SSL certificate** 关闭。只有在你使用证书匹配的 API endpoint 时，才建议打开。
+使用默认 `https://broadair.remotcon.mobi:8101` 时可保持 **Verify SSL certificate** 开启；仅在手动切换到证书不匹配的旧接口时才需要关闭。
 
 ## 开发
 

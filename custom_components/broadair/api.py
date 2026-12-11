@@ -19,6 +19,8 @@ APP_TOKEN = "8q7l82AxXB8Qo99vesUUvy1ED5tIuPT31NoIL6ZE5THH7clkfN"
 _LOGGER = logging.getLogger(__name__)
 _REQUEST_ATTEMPTS = 2
 _RETRY_DELAY_SECONDS = 2
+_DEFAULT_TIMEOUT_SECONDS = 30
+_REALTIME_TIMEOUT_SECONDS = 15
 _RETRYABLE_READ_STATUSES = {502, 503, 504}
 _READ_ENDPOINTS = {"Equipment/GetEquipmentsList", "Equipment/GetFreshAirStatus"}
 
@@ -102,6 +104,12 @@ def _as_bool(value: Any) -> bool | None:
     if text in {"0", "false", "no", "offline"}:
         return False
     return None
+
+
+def _is_auth_error(code: Any, message: str) -> bool:
+    """Return whether an API status code indicates invalid or expired auth."""
+
+    return code in {600, 700, 800} or (code == 500 and "token" in message.lower())
 
 
 class BroadAirApiClient:
@@ -311,7 +319,7 @@ class BroadAirApiClient:
         code = head.get("Code")
         if code != 200:
             message = str(head.get("Msg") or "BROAD AIR API error")
-            if code in {500, 600, 700, 800}:
+            if _is_auth_error(code, message):
                 if include_token and retry_auth:
                     self._token = None
                     await self.login()
@@ -332,9 +340,17 @@ class BroadAirApiClient:
         self, path: str, payload: Mapping[str, Any], headers: Mapping[str, str]
     ) -> Any:
         operation = path
+        is_realtime_refresh = False
         if path == "Equipment/SetFreshAir":
-            operation = _CONTROL_OPERATIONS.get(str(payload.get("sjx")), "control")
+            sjx = str(payload.get("sjx"))
+            operation = _CONTROL_OPERATIONS.get(sjx, "control")
+            is_realtime_refresh = sjx == OPERATION_REFRESH_REALTIME
         read_only = path in _READ_ENDPOINTS
+        timeout_seconds = (
+            _REALTIME_TIMEOUT_SECONDS
+            if is_realtime_refresh
+            else _DEFAULT_TIMEOUT_SECONDS
+        )
         url = f"{self._base_url}/api/{path}"
 
         for attempt in range(1, _REQUEST_ATTEMPTS + 1):
@@ -347,7 +363,7 @@ class BroadAirApiClient:
                     headers=headers,
                     ssl=self._verify_ssl,
                     allow_redirects=False,
-                    timeout=aiohttp.ClientTimeout(total=30, connect=10),
+                    timeout=aiohttp.ClientTimeout(total=timeout_seconds, connect=10),
                 ) as response:
                     stage = "http_status"
                     if 300 <= response.status < 400:

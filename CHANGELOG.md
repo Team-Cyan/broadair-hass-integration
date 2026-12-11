@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.7 - 2026-12-11
+
+- Poll realtime device telemetry (`SetFreshAir` `sjx=1`) on every coordinator
+  refresh and merge outdoor weather fields from `GetFreshAirStatus` so sensors
+  do not get stuck on stale cloud database snapshots.
+- Drive the `online` binary sensor from live hardware probe reachability instead
+  of hardcoding `True`, preserving the last live telemetry snapshot while offline.
+- Treat `600`/`700`/`800` (and token-related `500` responses) as auth errors
+  without resetting the session token on generic `500` device/API failures, and
+  raise `ConfigEntryAuthFailed` when credentials expire.
+- Use a 15-second timeout for realtime probes, auto-reload the integration when
+  options change, enable `DEFAULT_VERIFY_SSL = True` for `broadair.remotcon.mobi:8101`,
+  and migrate deprecated concentration unit constants to `UnitOfDensity` /
+  `UnitOfRatio`.
+
 ## 0.2.6 - 2026-12-11
 
 - Switch the default BROAD AIR API base URL from `https://broadcleanair.net:8103`

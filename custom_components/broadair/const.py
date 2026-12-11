@@ -8,7 +8,7 @@ DOMAIN = "broadair"
 
 DEFAULT_BASE_URL = "https://broadair.remotcon.mobi:8101"
 DEFAULT_SCAN_INTERVAL = timedelta(minutes=1)
-DEFAULT_VERIFY_SSL = False
+DEFAULT_VERIFY_SSL = True
 
 CONF_BASE_URL = "base_url"
 CONF_FREQUENCY_MAX = "frequency_max"

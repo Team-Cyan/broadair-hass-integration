@@ -167,3 +167,95 @@ def test_transport_retry_boundaries(path, failure, retries, stage, monkeypatch, 
     assert f"stage={stage}" in caplog.text
     assert "retry=False" in caplog.text
     assert "private-" not in caplog.text
+
+
+def test_non_token_500_raises_api_error_without_reauth() -> None:
+    asyncio.run(_assert_non_token_500_raises_api_error_without_reauth())
+
+
+async def _assert_non_token_500_raises_api_error_without_reauth() -> None:
+    class Session(FakeSession):
+        def post(self, *args: object, **kwargs: object) -> FakeResponse:
+            self.posts.append(dict(kwargs))
+            return FakeResponse({"Head": {"Code": 500, "Msg": "获取失败"}})
+
+    session = Session()
+    client = api.BroadAirApiClient(
+        session,
+        username="user",
+        password="password",
+        base_url="https://example.test",
+        verify_ssl=True,
+    )
+    client._token = "keep-token"
+
+    with pytest.raises(api.BroadAirApiError, match="获取失败"):
+        await client.refresh_fresh_air_realtime("abc")
+
+    assert len(session.posts) == 1
+    assert client.token == "keep-token"
+
+
+def test_token_500_reauthenticates_once() -> None:
+    asyncio.run(_assert_token_500_reauthenticates_once())
+
+
+async def _assert_token_500_reauthenticates_once() -> None:
+    class Session(FakeSession):
+        def post(self, *args: object, **kwargs: object) -> FakeResponse:
+            self.posts.append(dict(kwargs))
+            if len(self.posts) == 1:
+                return FakeResponse({"Head": {"Code": 500, "Msg": "token错误"}})
+            if len(self.posts) == 2:
+                return FakeResponse(
+                    {"Head": {"Code": 200}, "Body": {"Data": {"token": "new-token"}}}
+                )
+            return FakeResponse({"Head": {"Code": 200}, "Body": {"Data": "ok"}})
+
+    session = Session()
+    client = api.BroadAirApiClient(
+        session,
+        username="user",
+        password="password",
+        base_url="https://example.test",
+        verify_ssl=True,
+    )
+    client._token = "expired-token"
+
+    assert (
+        await client._request("Equipment/GetFreshAirStatus", {"eq_guid": "abc"})
+        == "ok"
+    )
+    assert client.token == "new-token"
+    assert len(session.posts) == 3
+
+
+def test_realtime_refresh_uses_15s_timeout_and_does_not_retry_timeout(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(api, "_RETRY_DELAY_SECONDS", 0)
+
+    class TimeoutResponse(FakeResponse):
+        async def __aenter__(self):
+            raise TimeoutError()
+
+    class Session(FakeSession):
+        def post(self, *args: object, **kwargs: object):
+            self.posts.append(dict(kwargs))
+            return TimeoutResponse({})
+
+    session = Session()
+    client = api.BroadAirApiClient(
+        session,
+        username="user",
+        password="password",
+        base_url="https://example.test",
+        verify_ssl=True,
+    )
+    client._token = "valid-token"
+
+    with pytest.raises(api.BroadAirConnectionError):
+        asyncio.run(client.refresh_fresh_air_realtime("abc"))
+
+    assert len(session.posts) == 1
+    assert session.posts[0]["timeout"].total == 15

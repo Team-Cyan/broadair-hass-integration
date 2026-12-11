@@ -88,12 +88,12 @@ The setup flow asks for these values:
 | Username or phone number | Your BROAD AIR account phone number or username |
 | Password | Your BROAD AIR account password |
 | API base URL | Keep `https://broadair.remotcon.mobi:8101` |
-| Verify SSL certificate | Keep disabled for the default API host |
+| Verify SSL certificate | Keep enabled for `broadair.remotcon.mobi:8101` |
 | Scan interval | Keep `60` seconds unless you need slower polling |
 | Minimum frequency override | Keep `0` for automatic detection |
 | Maximum frequency override | Keep `0` for automatic detection |
 
-The integration defaults to the active official endpoint `https://broadair.remotcon.mobi:8101`, with SSL verification disabled by default for compatibility with the official server's TLS certificate configuration. The older `https://broadcleanair.net:8103` endpoint used in Android APK 6.7 began returning HTTP 404 in December 2026.
+The integration defaults to the active official endpoint `https://broadair.remotcon.mobi:8101`, which serves a matching TLS certificate so SSL verification is enabled by default. Regular polling queries realtime hardware telemetry (`SetFreshAir sjx=1`) merged with outdoor weather fields from `GetFreshAirStatus` and marks the `online` binary sensor `off` when the hardware probe fails. The older `https://broadcleanair.net:8103` endpoint used in Android APK 6.7 began returning HTTP 404 in December 2026.
 
 The login API also has a narrow timestamp window. The integration signs login
 requests with the BROAD AIR server time when available, which avoids false
@@ -199,8 +199,7 @@ or restart the mobile app to clear frontend cache.
 
 ### SSL errors
 
-Keep **Verify SSL certificate** disabled when using the default API host. Enable
-it only if you are using an endpoint with a matching certificate.
+Keep **Verify SSL certificate** enabled for the default `https://broadair.remotcon.mobi:8101` host. Disable it only if you switch to an older endpoint whose certificate does not match its hostname.
 
 ## Development
 

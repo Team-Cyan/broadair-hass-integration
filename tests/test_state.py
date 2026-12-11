@@ -32,3 +32,25 @@ def test_merge_status_snapshot_replaces_fields_present_in_realtime_update() -> N
         {"RT_VOLUME": "0", "POWER_USED_RT": "0"},
         {"RT_VOLUME": "130"},
     ) == {"RT_VOLUME": "130", "POWER_USED_RT": "0"}
+
+
+def test_merge_offline_status_snapshot_preserves_live_telemetry() -> None:
+    assert state.merge_offline_status_snapshot(
+        {"CO2_CONCENTRATION": "525", "TEMP_INDOOR1": "18.9", "OUT_PM2.5": "100000"},
+        {
+            "CO2_CONCENTRATION": "689",
+            "TEMP_INDOOR1": "19.0",
+            "OUT_PM2.5": "140000",
+            "OUTAREANAME": "上海市",
+        },
+    ) == {
+        "CO2_CONCENTRATION": "525",
+        "TEMP_INDOOR1": "18.9",
+        "OUT_PM2.5": "140000",
+        "OUTAREANAME": "上海市",
+    }
+
+
+def test_merge_offline_status_snapshot_falls_back_when_no_prior_state() -> None:
+    cached = {"CO2_CONCENTRATION": "689", "OUT_PM2.5": "140000"}
+    assert state.merge_offline_status_snapshot(None, cached) == cached

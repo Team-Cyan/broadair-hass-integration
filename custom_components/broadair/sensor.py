@@ -13,10 +13,10 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
-    CONCENTRATION_PARTS_PER_MILLION,
     PERCENTAGE,
+    UnitOfDensity,
     UnitOfPower,
+    UnitOfRatio,
     UnitOfTemperature,
     UnitOfVolumeFlowRate,
 )
@@ -154,7 +154,7 @@ SENSORS: tuple[BroadAirSensorDescription, ...] = (
         key="CO2_CONCENTRATION",
         translation_key="co2",
         name="CO2",
-        native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION,
+        native_unit_of_measurement=UnitOfRatio.PARTS_PER_MILLION,
         device_class=SensorDeviceClass.CO2,
         state_class=SensorStateClass.MEASUREMENT,
     ),
@@ -162,7 +162,7 @@ SENSORS: tuple[BroadAirSensorDescription, ...] = (
         key="OUT_PM2.5",
         translation_key="outdoor_pm25",
         name="Outdoor PM2.5",
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
         device_class=SensorDeviceClass.PM25,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=_outdoor_pm25_value,
@@ -171,7 +171,7 @@ SENSORS: tuple[BroadAirSensorDescription, ...] = (
         key="PATICLE_CCT_2_5",
         translation_key="indoor_pm25",
         name="Indoor PM2.5",
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
         device_class=SensorDeviceClass.PM25,
         entity_registry_enabled_default=False,
         state_class=SensorStateClass.MEASUREMENT,

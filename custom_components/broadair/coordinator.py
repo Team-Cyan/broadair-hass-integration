@@ -9,11 +9,19 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import BroadAirApiClient, BroadAirDevice, BroadAirError
+from .api import (
+    BroadAirApiClient,
+    BroadAirApiError,
+    BroadAirAuthError,
+    BroadAirConnectionError,
+    BroadAirDataError,
+    BroadAirDevice,
+    BroadAirError,
+)
 from .capabilities import FrequencyRange, resolve_frequency_range
 from .const import (
     CONF_BASE_URL,
@@ -24,7 +32,7 @@ from .const import (
     DEFAULT_VERIFY_SSL,
     DOMAIN,
 )
-from .state import merge_status_snapshot
+from .state import merge_offline_status_snapshot, merge_status_snapshot
 
 COMMAND_COOLDOWN_SECONDS = 2.0
 COMMAND_SETTLE_REFRESH_SECONDS = 5.0
@@ -36,6 +44,7 @@ class BroadAirDeviceState:
 
     device: BroadAirDevice
     status: dict[str, Any]
+    online: bool = True
 
 
 class BroadAirCoordinator(DataUpdateCoordinator[dict[str, BroadAirDeviceState]]):
@@ -59,14 +68,13 @@ class BroadAirCoordinator(DataUpdateCoordinator[dict[str, BroadAirDeviceState]])
             name=DOMAIN,
             update_interval=update_interval,
         )
+        resolved_verify_ssl = DEFAULT_VERIFY_SSL if verify_ssl is None else verify_ssl
         self.client = BroadAirApiClient(
-            async_get_clientsession(
-                hass, verify_ssl=verify_ssl if verify_ssl is not None else True
-            ),
+            async_get_clientsession(hass, verify_ssl=resolved_verify_ssl),
             username=username,
             password=password,
             base_url=base_url or DEFAULT_BASE_URL,
-            verify_ssl=DEFAULT_VERIFY_SSL if verify_ssl is None else verify_ssl,
+            verify_ssl=resolved_verify_ssl,
         )
         self.devices: list[BroadAirDevice] = []
         self._frequency_min = frequency_min
@@ -80,9 +88,57 @@ class BroadAirCoordinator(DataUpdateCoordinator[dict[str, BroadAirDeviceState]])
                 self.devices = await self.client.get_fresh_air_devices()
             result: dict[str, BroadAirDeviceState] = {}
             for device in self.devices:
-                status = await self.client.get_fresh_air_status(device.guid)
-                result[device.guid] = BroadAirDeviceState(device=device, status=status)
+                cached_status = await self.client.get_fresh_air_status(device.guid)
+                previous_state = (self.data or {}).get(device.guid)
+                if self._command_lock.locked():
+                    status = merge_offline_status_snapshot(
+                        previous_state.status if previous_state else None,
+                        cached_status,
+                    )
+                    online = previous_state.online if previous_state else True
+                else:
+                    try:
+                        realtime_status = await self.client.refresh_fresh_air_realtime(
+                            device.guid
+                        )
+                    except BroadAirAuthError:
+                        raise
+                    except (
+                        BroadAirApiError,
+                        BroadAirConnectionError,
+                        BroadAirDataError,
+                    ) as err:
+                        self.logger.warning(
+                            "Realtime refresh failed for %s (%s); "
+                            "marking device offline",
+                            device.name,
+                            err,
+                        )
+                        status = merge_offline_status_snapshot(
+                            previous_state.status if previous_state else None,
+                            cached_status,
+                        )
+                        online = False
+                    else:
+                        if isinstance(realtime_status, dict):
+                            status = merge_status_snapshot(
+                                cached_status, realtime_status
+                            )
+                            online = True
+                        else:
+                            status = merge_offline_status_snapshot(
+                                previous_state.status if previous_state else None,
+                                cached_status,
+                            )
+                            online = False
+                result[device.guid] = BroadAirDeviceState(
+                    device=device,
+                    status=status,
+                    online=online,
+                )
             return result
+        except BroadAirAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except BroadAirError as err:
             raise UpdateFailed(str(err)) from err
 
@@ -198,6 +254,7 @@ class BroadAirCoordinator(DataUpdateCoordinator[dict[str, BroadAirDeviceState]])
                 current_state.status if current_state else None,
                 status,
             ),
+            online=True,
         )
         self.async_set_updated_data(current_data)
         return True
