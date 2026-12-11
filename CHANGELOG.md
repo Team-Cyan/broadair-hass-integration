@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.6 - 2026-12-11
+
+- Switch the default BROAD AIR API base URL from `https://broadcleanair.net:8103`
+  (returning HTTP 404 since 2026-12-10) to the active official endpoint
+  `https://broadair.remotcon.mobi:8101`.
+- Update API notes and Chinese/English READMEs to document the active endpoint.
+
 ## 0.2.5 - 2026-11-19
 
 - Log cloud request stages, elapsed time, and retry decisions.

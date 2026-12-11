@@ -8,19 +8,31 @@ Source material:
 
 ## Base URL
 
-The public Help page is hosted at:
+The official endpoints observed in the Android package (`AFNUtils.js`) and ASP.NET Help page resolve to the same backend host:
+
+- Active default endpoint (verified live on 2026-12-11):
 
 ```text
-https://broadair.remotcon.mobi
+https://broadair.remotcon.mobi:8101
 ```
 
-The Android app uses:
+  Login, device list (`Equipment/GetEquipmentsList`), and realtime status (`Equipment/GetFreshAirStatus`) all succeed on port `8101`. Keep SSL verification disabled by default (`DEFAULT_VERIFY_SSL = False`) for compatibility.
+
+- Legacy Android app endpoint:
 
 ```text
 https://broadcleanair.net:8103
 ```
 
-The latter is the endpoint that successfully authenticated during live testing. The certificate served by that host does not currently match `broadcleanair.net`, so clients may need to disable SSL verification or provide a custom trust strategy.
+  Previously used by Android APK 6.7 (`AFNUtils.js`), but began returning HTTP `404` for `/api/*` endpoints on 2026-12-10.
+
+- Public Help page endpoint:
+
+```text
+https://broadair.remotcon.mobi
+```
+
+  Hosts the public ASP.NET `/Help` page and accepts login/device-list requests, but `Equipment/GetFreshAirStatus` returned `获取失败` (`Code: 500`) during 2026-12-11 verification.
 
 ## Login
 

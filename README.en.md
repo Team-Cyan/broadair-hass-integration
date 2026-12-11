@@ -87,15 +87,13 @@ The setup flow asks for these values:
 | --- | --- |
 | Username or phone number | Your BROAD AIR account phone number or username |
 | Password | Your BROAD AIR account password |
-| API base URL | Keep `https://broadcleanair.net:8103` |
+| API base URL | Keep `https://broadair.remotcon.mobi:8101` |
 | Verify SSL certificate | Keep disabled for the default API host |
 | Scan interval | Keep `60` seconds unless you need slower polling |
 | Minimum frequency override | Keep `0` for automatic detection |
 | Maximum frequency override | Keep `0` for automatic detection |
 
-The official Android app currently uses `https://broadcleanair.net:8103`. The
-TLS certificate served by that endpoint does not match the hostname, so SSL
-verification is disabled by default for compatibility with the official API host.
+The integration defaults to the active official endpoint `https://broadair.remotcon.mobi:8101`, with SSL verification disabled by default for compatibility with the official server's TLS certificate configuration. The older `https://broadcleanair.net:8103` endpoint used in Android APK 6.7 began returning HTTP 404 in December 2026.
 
 The login API also has a narrow timestamp window. The integration signs login
 requests with the BROAD AIR server time when available, which avoids false

@@ -6,7 +6,7 @@ from datetime import timedelta
 
 DOMAIN = "broadair"
 
-DEFAULT_BASE_URL = "https://broadcleanair.net:8103"
+DEFAULT_BASE_URL = "https://broadair.remotcon.mobi:8101"
 DEFAULT_SCAN_INTERVAL = timedelta(minutes=1)
 DEFAULT_VERIFY_SSL = False
 
